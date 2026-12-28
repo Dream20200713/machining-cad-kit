@@ -25,7 +25,7 @@
 1. **确保前置环境**：客户电脑已安装 **Git**、**Node.js (18+)** 和 **Antigravity**（建议将项目克隆到空间充足的非系统盘，例如 `D:\` 或 `G:\`）。
 2. **拉取并执行一键安装脚本**（以 PowerShell 打开）：
    ```powershell
-   git clone <你的GitHub仓库URL> D:\machining-cad-kit
+   git clone https://github.com/Dream20200713/machining-cad-kit.git D:\machining-cad-kit
    cd D:\machining-cad-kit
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
@@ -83,6 +83,6 @@ machining-cad-kit/
 
 在 GitHub 新建一个空仓库（例如 `machining-cad-kit`）后，在本目录执行：
 ```powershell
-git remote add origin https://github.com/<你的用户名>/machining-cad-kit.git
+git remote add origin https://github.com/Dream20200713/machining-cad-kit.git
 git push -u origin main
 ```
