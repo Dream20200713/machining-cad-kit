@@ -1,0 +1,42 @@
+# 工业样板 3：6061-T6 铝合金带加强筋 L 型安装支架 (M4 沉头孔)
+units("mm")
+
+base_len   = 60.0    # 底板长度 X (mm)
+width      = 40.0    # 支架宽度 Y (mm)
+wall_t     = 6.0     # 板厚 (mm)
+vert_h     = 50.0    # 立板总高 Z (mm)
+gusset_t   = 5.0     # 加强筋厚度 (mm)
+gusset_len = 26.0    # 加强筋底边长度 (mm)
+gusset_h   = 26.0    # 加强筋高度 (mm)
+
+# 1. L 型主体轮廓（XZ 平面挤出，自带内圆角 R3.0 便于 CNC 铣削）
+_l_xz = fillet2d([
+  (0.0, 0.0, 2.0),
+  (base_len, 0.0, 2.0),
+  (base_len, wall_t, 1.5),
+  (wall_t, wall_t, 3.0),
+  (wall_t, vert_h, 1.5),
+  (0.0, vert_h, 2.0)
+], segs=6)
+
+_body = extrude2d(_l_xz, -width / 2.0, width / 2.0, plane="xz")
+
+# 2. 两侧对称三角加强筋（与板体微重叠 0.2mm 确保水密合并）
+_gusset_xz = [
+  (wall_t - 0.2, wall_t - 0.2),
+  (wall_t + gusset_len, wall_t - 0.2),
+  (wall_t - 0.2, wall_t + gusset_h)
+]
+_gusset_l = extrude2d(_gusset_xz, width / 2.0 - gusset_t, width / 2.0, plane="xz")
+_gusset_r = extrude2d(_gusset_xz, -width / 2.0, -width / 2.0 + gusset_t, plane="xz")
+
+# 3. 底板 2 个 M4 过孔 + 立板 2 个 M4 过孔
+_base_hole = cyl(2.25, wall_t + 4.0, segs=24)
+_vert_hole = cyl(2.25, wall_t + 4.0, segs=24) | rot(0, 90, 0)
+
+l_bracket_m4 = _body
+  | add(_gusset_l)
+  | add(_gusset_r)
+  | cut(_base_hole, at=[(42.0, -10.0, wall_t / 2.0), (42.0, 10.0, wall_t / 2.0)])
+  | cut(_vert_hole, at=[(wall_t / 2.0, -10.0, 36.0), (wall_t / 2.0, 10.0, 36.0)])
+  | mat("aluminum_6061", color=(0.76, 0.79, 0.84), metallic=0.88, roughness=0.26)

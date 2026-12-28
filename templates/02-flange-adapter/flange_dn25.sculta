@@ -1,0 +1,36 @@
+# 工业样板 2：6061-T6 铝合金 4 孔带止口机械法兰盘 (DN25)
+units("mm")
+
+od_r       = 42.5    # 外圆半径 (Ø85mm)
+thick      = 10.0    # 法兰盘厚度 (mm)
+spigot_r   = 22.0    # 定位止口凸台半径 (Ø44mm)
+spigot_h   = 2.5     # 止口凸台高度 (mm)
+bore_r     = 12.5    # 中心通孔半径 (Ø25mm)
+pcd_r      = 32.5    # 螺栓分布圆半径 (PCD Ø65mm)
+bolt_r     = 3.3     # M6 过孔半径 (Ø6.6mm)
+n_bolts    = 4       # 均布螺栓孔数量
+
+_bolt_pts = [
+  (pcd_r * cos(2 * pi * i / n_bolts), pcd_r * sin(2 * pi * i / n_bolts), thick / 2.0)
+  for i in range(n_bolts)
+]
+
+_flange_raw = revolve([
+  (bore_r + 0.5, 0.0),
+  (od_r - 0.8, 0.0),
+  (od_r, 0.8),
+  (od_r, thick - 0.8),
+  (od_r - 0.8, thick),
+  (spigot_r, thick),
+  (spigot_r, thick + spigot_h - 0.5),
+  (spigot_r - 0.5, thick + spigot_h),
+  (bore_r + 0.5, thick + spigot_h),
+  (bore_r, thick + spigot_h - 0.5),
+  (bore_r, 0.5)
+], segs=64)
+
+_bolt_hole = cyl(bolt_r, thick + 4.0, segs=24)
+
+flange_dn25 = _flange_raw
+  | cut(_bolt_hole, at=_bolt_pts)
+  | mat("aluminum_6061", color=(0.78, 0.81, 0.85), metallic=0.88, roughness=0.25)

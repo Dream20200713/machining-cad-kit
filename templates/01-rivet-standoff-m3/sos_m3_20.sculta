@@ -1,0 +1,32 @@
+# 工业样板 1：PEM 风格 304 不锈钢压铆螺母柱 (SOS-M3-20)
+# 坐标系：Z-up，单位 mm，Z=0 为压铆头底面，Z=20.0 为螺母柱顶面
+units("mm")
+
+total_len    = 20.0    # 总长 L (mm)
+hex_r        = 3.20    # 压铆六角头外接圆半径 (对边 5.54mm)
+hex_h        = 1.60    # 压铆六角头高度 (mm)
+undercut_r   = 2.20    # 压铆退刀锁紧槽半径 (Ø4.4mm)
+undercut_h   = 0.80    # 退刀槽宽度 (mm)
+shank_r      = 2.70    # 圆柱主体外半径 (Ø5.4mm)
+bore_r       = 1.25    # M3x0.5 攻丝底孔半径 (Ø2.5mm)
+chamfer_top  = 0.40    # 顶部外倒角 & 两端导入倒角 (C0.4)
+
+_body = revolve([
+  (bore_r + chamfer_top, 0.0),
+  (undercut_r, 0.0),
+  (undercut_r, hex_h + undercut_h),
+  (shank_r, hex_h + undercut_h),
+  (shank_r, total_len - chamfer_top),
+  (shank_r - chamfer_top, total_len),
+  (bore_r + chamfer_top, total_len),
+  (bore_r, total_len - chamfer_top),
+  (bore_r, chamfer_top)
+], segs=48)
+
+_hex_head = cyl(hex_r, hex_h, segs=6, z0=0.0)
+  | bevel(bottom_rim, 0.25, segs=1)
+  | cut(cyl(1.80, hex_h + 0.4, segs=32, z0=-0.2))
+
+sos_m3_20 = _body
+  | add(_hex_head)
+  | mat("stainless_304", color=(0.74, 0.76, 0.79), metallic=0.92, roughness=0.22)

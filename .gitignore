@@ -1,0 +1,22 @@
+# 运行时依赖与缓存（由 install.ps1 在本地生成）
+tools/
+.npm-cache/
+node_modules/
+
+# 导出与临时预览文件
+out/
+orders/
+**/*.png
+**/*.glb
+**/*.stl
+**/*.step
+**/*.3mf
+**/*.svg
+**/*.blend
+**/*.blend1
+
+# 备份与系统垃圾文件
+*.bak
+*.log
+.DS_Store
+Thumbs.db
