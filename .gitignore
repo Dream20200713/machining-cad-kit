@@ -1,5 +1,6 @@
-# 运行时依赖与缓存（由 install.ps1 在本地生成）
+# 运行时依赖与缓存（由 bootstrap.ps1 / install.ps1 在本地生成）
 tools/
+runtime/
 .npm-cache/
 node_modules/
 

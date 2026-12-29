@@ -32,14 +32,17 @@ if ($DryRun) {
     Write-Host "[DryRun 模式] 仅演练检测，不会修改系统或下载依赖。" -ForegroundColor Yellow
 }
 
-# 1. 环境检查
-foreach ($cmd in @("node", "npm", "git")) {
-    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        throw "未检测到 $cmd，请先安装后再运行本脚本。"
-    }
+# 1. 环境检查（兼容便携版 Node.js 与 ZIP 解压部署，不强依赖 git）
+$PortableNode = Join-Path $KitRoot "runtime\node\node.exe"
+$PortableNpm  = Join-Path $KitRoot "runtime\node\npm.cmd"
+$NodeExe = if (Test-Path $PortableNode) { $PortableNode } elseif (Get-Command node -ErrorAction SilentlyContinue) { (Get-Command node).Source } else { $null }
+$NpmCmd  = if (Test-Path $PortableNpm)  { $PortableNpm }  elseif (Get-Command npm  -ErrorAction SilentlyContinue) { (Get-Command npm).Source }  else { $null }
+
+if (-not $NodeExe -or -not $NpmCmd) {
+    throw "未检测到 Node.js / npm，请先运行 bootstrap.ps1 或安装 Node.js 18+。"
 }
-$nodeVer = (& node -v).Trim()
-Write-Host "[OK] Node.js: $nodeVer" -ForegroundColor Green
+$nodeVer = (& $NodeExe -v).Trim()
+Write-Host "[OK] Node.js: $nodeVer ($NodeExe)" -ForegroundColor Green
 
 # 检查可选 Blender 5.1+
 $blenderPaths = @(
@@ -76,9 +79,9 @@ if (-not (Test-Path $ScultaCli)) {
     Push-Location $ToolsDir
     try {
         if (-not (Test-Path (Join-Path $ToolsDir "package.json"))) {
-            & npm init -y | Out-Null
+            & $NpmCmd init -y | Out-Null
         }
-        & npm install sculta-3d@0.5.1 --cache $NpmCache
+        & $NpmCmd install sculta-3d@0.5.1 --cache $NpmCache
         if ($LASTEXITCODE -ne 0) { throw "npm install sculta-3d@0.5.1 失败" }
     } finally {
         Pop-Location
@@ -104,7 +107,7 @@ if (-not ($cfgObj.PSObject.Properties.Name -contains "mcpServers")) {
 }
 
 $scultaEntry = [PSCustomObject]@{
-    command = "node"
+    command = $NodeExe
     args    = @($ScultaMcp)
 }
 if ($cfgObj.mcpServers.PSObject.Properties.Name -contains "sculta") {
@@ -129,7 +132,7 @@ Copy-Item -Path (Join-Path $KitRoot "rules\machining-cad-workflow.md") -Destinat
 # 5. 运行样板验收测试
 Write-Host "[4/4] 正在运行标准压铆螺母柱样板验收测试 ..." -ForegroundColor Cyan
 $SampleSculta = Join-Path $KitRoot "templates\01-rivet-standoff-m3\sos_m3_20.sculta"
-& node $ScultaCli eval --strict --critique --profile mechanical --unit mm $SampleSculta
+& $NodeExe $ScultaCli eval --strict --critique --profile mechanical --unit mm $SampleSculta
 if ($LASTEXITCODE -ne 0) {
     throw "样板验收失败，请检查 Node.js 与 Sculta 安装。"
 }

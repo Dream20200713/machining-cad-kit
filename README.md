@@ -33,16 +33,25 @@
 
 ## 3. 客户电脑一键部署指南
 
-在客户电脑上打开 PowerShell，直接复制执行以下 3 行（建议放到空间充足的 `D:\` 或 `G:\`，不占 C 盘）：
+### 方式 A：全新裸机电脑（未装 Node / Git，真正一条命令搞定）
+在全新 Windows 10/11 电脑上打开 PowerShell，直接复制执行这一行：
 
+```powershell
+irm https://raw.githubusercontent.com/Dream20200713/machining-cad-kit/main/bootstrap.ps1 | iex
+```
+
+该命令会自动完成：**自动选择空间最大的非系统盘** → **缺失时自动安装 Node.js 与 Git（或免安装绿色版）** → **拉取本套件** → **安装 Sculta 引擎、MCP 配置、全流程技能规则与样板验收**。
+
+> **唯一需要人工确认的 1 件事**：确保电脑上已安装并登录 **Antigravity** 客户端（然后用 Antigravity 打开刚部署好的 `machining-cad-kit` 目录即可接单）。
+
+### 方式 B：已装有 Git 和 Node.js 的电脑
 ```powershell
 git clone https://github.com/Dream20200713/machining-cad-kit.git D:\machining-cad-kit
 cd D:\machining-cad-kit
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-部署完成后，**重启或新开一个 Antigravity 对话窗口**即可开始全流程接单（高频话术直接复制 [PROMPTS.md](PROMPTS.md)）。
-如需接入 **Blender 5.1+** 做客户汇报渲染，只需从 https://www.blender.org/download/ 安装最新版 Blender 并启用官方 **Blender Lab MCP**（https://www.blender.org/lab/mcp-server/ ）即可。
+如需接入 **Blender 5.1+** 做客户汇报渲染，只需运行 `winget install BlenderFoundation.Blender` 安装最新版 Blender 并启用官方 **Blender Lab MCP**（https://www.blender.org/lab/mcp-server/ ）即可。
 
 ---
 
