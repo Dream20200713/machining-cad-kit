@@ -20,7 +20,8 @@ _body = revolve([
   (shank_r - chamfer_top, total_len),
   (bore_r + chamfer_top, total_len),
   (bore_r, total_len - chamfer_top),
-  (bore_r, chamfer_top)
+  (bore_r, chamfer_top),
+  (bore_r + chamfer_top, 0.0)
 ], segs=48)
 
 _hex_head = cyl(hex_r, hex_h, segs=6, z0=0.0)

@@ -26,7 +26,8 @@ _flange_raw = revolve([
   (spigot_r - 0.5, thick + spigot_h),
   (bore_r + 0.5, thick + spigot_h),
   (bore_r, thick + spigot_h - 0.5),
-  (bore_r, 0.5)
+  (bore_r, 0.5),
+  (bore_r + 0.5, 0.0)
 ], segs=64)
 
 _bolt_hole = cyl(bolt_r, thick + 4.0, segs=24)
