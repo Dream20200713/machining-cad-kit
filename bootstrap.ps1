@@ -66,7 +66,7 @@ if ($DryRun) {
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
-# 2. 自动检测并补齐 Node.js (v18+)
+# 2. 自动检测并补齐 Node.js（工作台推荐 24 LTS）
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $portableNodeExe = Join-Path $InstallDir "runtime\node\node.exe"
 if (-not $nodeCmd -and -not (Test-Path $portableNodeExe)) {
@@ -82,17 +82,20 @@ if (-not $nodeCmd -and -not (Test-Path $portableNodeExe)) {
         }
     }
     if (-not $installed) {
-        $nodeVer = "v20.18.1"
+        $nodeVer = "v24.24.0"
         $nodeZipUrl = "https://nodejs.org/dist/$nodeVer/node-$nodeVer-win-x64.zip"
         $tmpNodeZip = Join-Path $env:TEMP "node-$nodeVer-win-x64.zip"
         $runtimeDir = Join-Path $InstallDir "runtime"
         $targetNodeDir = Join-Path $runtimeDir "node"
         Write-Host "      正在下载 Node.js $nodeVer 免安装包..." -ForegroundColor Cyan
-        Invoke-WebRequest -Uri $nodeZipUrl -OutFile $tmpNodeZip
+        Invoke-WebRequest -UseBasicParsing -Uri $nodeZipUrl -OutFile $tmpNodeZip
+        if ((Get-FileHash -LiteralPath $tmpNodeZip -Algorithm SHA256).Hash -ne "97CDE0E6F2BFC44422CDB37EA507CA06F257B8BD70852EE532D44684E46561FC") {
+            throw "Node.js 压缩包校验失败，安装中止。"
+        }
         New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
         Expand-Archive -Path $tmpNodeZip -DestinationPath $runtimeDir -Force
         Remove-Item $tmpNodeZip -Force
-        if (Test-Path $targetNodeDir) { Remove-Item $targetNodeDir -Recurse -Force }
+        if (Test-Path $targetNodeDir) { throw "已有 runtime\node 目录，请核对安装路径。" }
         Rename-Item -Path (Join-Path $runtimeDir "node-$nodeVer-win-x64") -NewName "node"
         Add-UserPath $targetNodeDir
     }
@@ -115,25 +118,24 @@ if ($gitCmd) {
     if (Test-Path (Join-Path $InstallDir ".git")) {
         Write-Host "[3/5] 检测到已有仓库，正在拉取最新更新..." -ForegroundColor Cyan
         Push-Location $InstallDir
-        try { & git pull } finally { Pop-Location }
+        try {
+            & git pull --ff-only
+            if ($LASTEXITCODE -ne 0) { throw "无法快进更新，请检查本地修改与网络。" }
+        } finally { Pop-Location }
     } else {
         Write-Host "[3/5] 正在从 GitHub 克隆仓库..." -ForegroundColor Cyan
         # 若目录内已有 runtime/，先克隆到临时目录再合并
-        $tmpClone = Join-Path $env:TEMP "$RepoName-clone"
-        if (Test-Path $tmpClone) { Remove-Item $tmpClone -Recurse -Force }
+        $tmpClone = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
         & git clone $RepoGit $tmpClone
         if ($LASTEXITCODE -ne 0) { throw "git clone 失败，请检查网络连接。" }
-        Copy-Item -Path "$tmpClone\*" -Destination $InstallDir -Recurse -Force
-        Copy-Item -Path "$tmpClone\.git" -Destination $InstallDir -Recurse -Force
-        Copy-Item -Path "$tmpClone\.gitignore" -Destination $InstallDir -Force -ErrorAction SilentlyContinue
-        Remove-Item $tmpClone -Recurse -Force
+        Get-ChildItem -LiteralPath $tmpClone -Force | Copy-Item -Destination $InstallDir -Recurse -Force
+        Remove-Item -LiteralPath $tmpClone -Recurse -Force
     }
 } else {
     Write-Host "[3/5] 直接下载 GitHub 仓库压缩包解压..." -ForegroundColor Cyan
     $tmpZip = Join-Path $env:TEMP "$RepoName-main.zip"
-    $tmpExtract = Join-Path $env:TEMP "$RepoName-extract"
-    Invoke-WebRequest -Uri $RepoZip -OutFile $tmpZip
-    if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force }
+    $tmpExtract = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+    Invoke-WebRequest -UseBasicParsing -Uri $RepoZip -OutFile $tmpZip
     Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
     $innerDir = Join-Path $tmpExtract "$RepoName-main"
     Copy-Item -Path "$innerDir\*" -Destination $InstallDir -Recurse -Force

@@ -6,7 +6,7 @@
     2. 在当前仓库目录下安装 sculta-3d@0.5.1 (npm 缓存隔离在本地 .npm-cache，不污染 C 盘)
     3. 备份并合并写入 %USERPROFILE%\.gemini\config\mcp_config.json
     4. 安装机加工拆单技能 (skills) 与长期工作流规则 (rules)
-    5. 自动验收标准压铆螺母柱样板 (WT=ok)
+    5. 验收三个样板的实体拓扑与孔位
 #>
 param(
     [switch]$DryRun
@@ -36,12 +36,15 @@ if ($DryRun) {
 $PortableNode = Join-Path $KitRoot "runtime\node\node.exe"
 $PortableNpm  = Join-Path $KitRoot "runtime\node\npm.cmd"
 $NodeExe = if (Test-Path $PortableNode) { $PortableNode } elseif (Get-Command node -ErrorAction SilentlyContinue) { (Get-Command node).Source } else { $null }
-$NpmCmd  = if (Test-Path $PortableNpm)  { $PortableNpm }  elseif (Get-Command npm  -ErrorAction SilentlyContinue) { (Get-Command npm).Source }  else { $null }
+$NpmCmd  = if (Test-Path $PortableNpm)  { $PortableNpm }  elseif (Get-Command npm.cmd  -ErrorAction SilentlyContinue) { (Get-Command npm).Source }  else { $null }
 
 if (-not $NodeExe -or -not $NpmCmd) {
     throw "未检测到 Node.js / npm，请先运行 bootstrap.ps1 或安装 Node.js 18+。"
 }
 $nodeVer = (& $NodeExe -v).Trim()
+if ([int]($nodeVer.TrimStart('v').Split('.')[0]) -lt 24) {
+    Write-Warning "此版本仅支持独立 CAD 流程。V2 工作台请安装 Node.js 24 LTS 或使用便携包。"
+}
 Write-Host "[OK] Node.js: $nodeVer ($NodeExe)" -ForegroundColor Green
 
 # 检查可选 Blender 5.1+
@@ -74,14 +77,17 @@ if ($DryRun) {
 
 # 2. 在当前仓库目录安装 sculta-3d@0.5.1（不污染 C 盘缓存）
 New-Item -ItemType Directory -Force -Path $ToolsDir, $NpmCache | Out-Null
-if (-not (Test-Path $ScultaCli)) {
+$PackageJson = Join-Path $ToolsDir "node_modules\sculta-3d\package.json"
+if (-not (Test-Path $ScultaCli) -or -not (Test-Path $ScultaMcp) -or -not (Test-Path $PackageJson) -or
+    (Get-Content $PackageJson -Encoding UTF8 -Raw | ConvertFrom-Json).version -ne "0.5.1") {
     Write-Host "`n[1/4] 正在安装 sculta-3d@0.5.1 到 $ToolsDir ..." -ForegroundColor Cyan
     Push-Location $ToolsDir
     try {
         if (-not (Test-Path (Join-Path $ToolsDir "package.json"))) {
-            & $NpmCmd init -y | Out-Null
+            & $NpmCmd init -y --cache $NpmCache | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "npm init 失败" }
         }
-        & $NpmCmd install sculta-3d@0.5.1 --cache $NpmCache
+        & $NpmCmd install sculta-3d@0.5.1 --save-exact --ignore-scripts --no-audit --no-fund --cache $NpmCache
         if ($LASTEXITCODE -ne 0) { throw "npm install sculta-3d@0.5.1 失败" }
     } finally {
         Pop-Location
@@ -90,11 +96,17 @@ if (-not (Test-Path $ScultaCli)) {
     Write-Host "`n[1/4] sculta-3d 已存在，跳过安装。" -ForegroundColor Green
 }
 
+# 在写入用户配置前验收，失败时保留原来的设置。
+Write-Host "[2/4] 验收三份 CAD 样板与十个孔位 ..." -ForegroundColor Cyan
+& $NodeExe (Join-Path $KitRoot "tests\check-bores.mjs")
+if ($LASTEXITCODE -ne 0) { throw "样板验收失败，未更新用户配置。" }
+
+$stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
 # 3. 备份并合并写入 mcp_config.json
-Write-Host "[2/4] 正在配置 Antigravity MCP ($McpCfgPath) ..." -ForegroundColor Cyan
+Write-Host "[3/4] 正在配置 Antigravity MCP ($McpCfgPath) ..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $GeminiCfgDir | Out-Null
 if (Test-Path $McpCfgPath) {
-    $bakPath = "$McpCfgPath.bak"
+    $bakPath = "$McpCfgPath.$stamp.bak"
     Copy-Item -Path $McpCfgPath -Destination $bakPath -Force
     Write-Host "      已备份原配置至: $bakPath" -ForegroundColor Gray
     $cfgObj = Get-Content -Path $McpCfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -116,27 +128,25 @@ if ($cfgObj.mcpServers.PSObject.Properties.Name -contains "sculta") {
     $cfgObj.mcpServers | Add-Member -NotePropertyName "sculta" -NotePropertyValue $scultaEntry
 }
 
-$jsonText = $cfgObj | ConvertTo-Json -Depth 10
+$jsonText = $cfgObj | ConvertTo-Json -Depth 100
 [System.IO.File]::WriteAllText($McpCfgPath, $jsonText, (New-Object System.Text.UTF8Encoding $false))
 
 # 4. 安装技能与规则
-Write-Host "[3/4] 正在安装机加工拆单技能与工作流规则 ..." -ForegroundColor Cyan
+Write-Host "[4/4] 正在安装机加工拆单技能与工作流规则 ..." -ForegroundColor Cyan
 $SkillsSrcDir = Join-Path $KitRoot "skills\machining-order-cad"
 New-Item -ItemType Directory -Force -Path (Split-Path $SkillsDstDir -Parent), (Split-Path $RulesDstPath -Parent) | Out-Null
 if (Test-Path $SkillsDstDir) {
-    Remove-Item -Path $SkillsDstDir -Recurse -Force
+    $BackupDir = Join-Path $GeminiCfgDir "machining-backups\$stamp"
+    New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
+    Move-Item -LiteralPath $SkillsDstDir -Destination $BackupDir
+}
+if (Test-Path $RulesDstPath) {
+    Copy-Item -LiteralPath $RulesDstPath -Destination "$RulesDstPath.$stamp.bak"
 }
 Copy-Item -Path $SkillsSrcDir -Destination $SkillsDstDir -Recurse -Force
 Copy-Item -Path (Join-Path $KitRoot "rules\machining-cad-workflow.md") -Destination $RulesDstPath -Force
 
-# 5. 运行样板验收测试
-Write-Host "[4/4] 正在运行标准压铆螺母柱样板验收测试 ..." -ForegroundColor Cyan
-$SampleSculta = Join-Path $KitRoot "templates\01-rivet-standoff-m3\sos_m3_20.sculta"
-& $NodeExe $ScultaCli eval --strict --critique --profile mechanical --unit mm $SampleSculta
-if ($LASTEXITCODE -ne 0) {
-    throw "样板验收失败，请检查 Node.js 与 Sculta 安装。"
-}
-
 Write-Host "`n==================================================" -ForegroundColor Green
 Write-Host "  部署成功！请重启或新开 Antigravity 会话窗口生效。" -ForegroundColor Green
 Write-Host "==================================================" -ForegroundColor Green
+Write-Host "  工作台请运行 start.cmd，试用请运行 demo.cmd（Node.js 24）。" -ForegroundColor Cyan
