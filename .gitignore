@@ -22,7 +22,8 @@ orders/
 .DS_Store
 Thumbs.db
 
-# 私有工作台数据、临时测试与备份
+# 私有工作台数据、客户专属模板、临时测试与备份
+custom/
 .factory-data/
 *.sqlite*
 *.db

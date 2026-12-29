@@ -2,6 +2,8 @@
 
 面向精密加工厂的单机试点版。业务、工程和质检人员可在同一台受控电脑上分账号使用。工作台使用本机 Node.js 和 SQLite，不依赖云端模型、显卡或 npm 包。工程师可另装 Antigravity 与 Sculta，延续原有的建模和工艺流程。
 
+> **通过 Antigravity 一句话部署与持续优化**：到客户新电脑上，只需打开 Antigravity 发送部署口令即可全自动安装，后续还能用大白话持续定制本厂规则、样板与报价单格式（零冲突升级）。详见 [客户极简操作手册 (CLIENT_GUIDE.md)](CLIENT_GUIDE.md)。
+
 ## 先看一张订单
 
 Windows x64 便携版先完整解压，双击 **`demo.cmd`**。从 GitHub 下载源码的用户请先安装 Node.js 24 LTS。命令行可直接运行以下命令。

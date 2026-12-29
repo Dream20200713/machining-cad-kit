@@ -21,8 +21,9 @@ $ScultaCli = Join-Path $ToolsDir "node_modules\sculta-3d\bin\sculta.mjs"
 
 $GeminiCfgDir = Join-Path $env:USERPROFILE ".gemini\config"
 $McpCfgPath   = Join-Path $GeminiCfgDir "mcp_config.json"
-$SkillsDstDir = Join-Path $GeminiCfgDir "skills\machining-order-cad"
-$RulesDstPath = Join-Path $GeminiCfgDir "rules\machining-cad-workflow.md"
+$SkillsDstDir       = Join-Path $GeminiCfgDir "skills\machining-order-cad"
+$EvolveSkillsDstDir = Join-Path $GeminiCfgDir "skills\factory-self-evolve"
+$RulesDstPath       = Join-Path $GeminiCfgDir "rules\machining-cad-workflow.md"
 
 Write-Host "==================================================" -ForegroundColor Cyan
 Write-Host "  AI 机加工拆单与参数化 CAD 套件 - 一键部署" -ForegroundColor Cyan
@@ -132,18 +133,27 @@ $jsonText = $cfgObj | ConvertTo-Json -Depth 100
 [System.IO.File]::WriteAllText($McpCfgPath, $jsonText, (New-Object System.Text.UTF8Encoding $false))
 
 # 4. 安装技能与规则
-Write-Host "[4/4] 正在安装机加工拆单技能与工作流规则 ..." -ForegroundColor Cyan
-$SkillsSrcDir = Join-Path $KitRoot "skills\machining-order-cad"
-New-Item -ItemType Directory -Force -Path (Split-Path $SkillsDstDir -Parent), (Split-Path $RulesDstPath -Parent) | Out-Null
+Write-Host "[4/4] 正在安装机加工拆单/自进化技能与工作流规则 ..." -ForegroundColor Cyan
+$SkillsSrcDir       = Join-Path $KitRoot "skills\machining-order-cad"
+$EvolveSkillsSrcDir = Join-Path $KitRoot "skills\factory-self-evolve"
+New-Item -ItemType Directory -Force -Path (Split-Path $SkillsDstDir -Parent), (Split-Path $RulesDstPath -Parent), (Join-Path $KitRoot "custom\templates") | Out-Null
 if (Test-Path $SkillsDstDir) {
     $BackupDir = Join-Path $GeminiCfgDir "machining-backups\$stamp"
     New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
     Move-Item -LiteralPath $SkillsDstDir -Destination $BackupDir
 }
+if (Test-Path $EvolveSkillsDstDir) {
+    $BackupDir = Join-Path $GeminiCfgDir "machining-backups\$stamp"
+    New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
+    Move-Item -LiteralPath $EvolveSkillsDstDir -Destination $BackupDir
+}
 if (Test-Path $RulesDstPath) {
     Copy-Item -LiteralPath $RulesDstPath -Destination "$RulesDstPath.$stamp.bak"
 }
 Copy-Item -Path $SkillsSrcDir -Destination $SkillsDstDir -Recurse -Force
+if (Test-Path $EvolveSkillsSrcDir) {
+    Copy-Item -Path $EvolveSkillsSrcDir -Destination $EvolveSkillsDstDir -Recurse -Force
+}
 Copy-Item -Path (Join-Path $KitRoot "rules\machining-cad-workflow.md") -Destination $RulesDstPath -Force
 
 Write-Host "`n==================================================" -ForegroundColor Green
